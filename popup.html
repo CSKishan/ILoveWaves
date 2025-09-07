@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ILoveWaves</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="container">
+      <!-- Header -->
+      <div class="header">
+        <div class="logo">
+          <span class="wave-icon">🌊</span>
+          <h1>ILoveWaves</h1>
+        </div>
+        <div class="domain-info">
+          <span id="current-domain">Loading...</span>
+        </div>
+      </div>
+
+      <!-- Main Toggle -->
+      <div class="main-toggle">
+        <label class="toggle-switch">
+          <input type="checkbox" id="enable-waves" />
+          <span class="slider"></span>
+        </label>
+        <div class="toggle-label">
+          <span class="status-text" id="status-text">Disabled</span>
+          <span class="status-subtitle">Enable waves on this site</span>
+        </div>
+      </div>
+
+      <!-- Settings Panel -->
+      <div class="settings-panel" id="settings-panel">
+        <!-- Preset Themes -->
+        <div class="section">
+          <h3>Preset Themes</h3>
+          <div class="theme-grid">
+            <button class="theme-btn" data-theme="sunset">
+              <div class="theme-preview sunset-preview"></div>
+              <span>Sunset</span>
+            </button>
+            <button class="theme-btn" data-theme="ocean">
+              <div class="theme-preview ocean-preview"></div>
+              <span>Ocean</span>
+            </button>
+            <button class="theme-btn" data-theme="forest">
+              <div class="theme-preview forest-preview"></div>
+              <span>Forest</span>
+            </button>
+            <button class="theme-btn" data-theme="cosmic">
+              <div class="theme-preview cosmic-preview"></div>
+              <span>Cosmic</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Custom Colors -->
+        <div class="section">
+          <h3>Custom Colors</h3>
+          <div class="color-picker-grid">
+            <div class="color-input-wrapper">
+              <input
+                type="color"
+                id="color1"
+                class="color-picker"
+                value="#ff6b6b"
+              />
+              <input
+                type="text"
+                class="hex-input"
+                data-color="1"
+                value="#ff6b6b"
+                maxlength="7"
+              />
+            </div>
+            <div class="color-input-wrapper">
+              <input
+                type="color"
+                id="color2"
+                class="color-picker"
+                value="#4ecdc4"
+              />
+              <input
+                type="text"
+                class="hex-input"
+                data-color="2"
+                value="#4ecdc4"
+                maxlength="7"
+              />
+            </div>
+            <div class="color-input-wrapper">
+              <input
+                type="color"
+                id="color3"
+                class="color-picker"
+                value="#45b7d1"
+              />
+              <input
+                type="text"
+                class="hex-input"
+                data-color="3"
+                value="#45b7d1"
+                maxlength="7"
+              />
+            </div>
+            <div class="color-input-wrapper">
+              <input
+                type="color"
+                id="color4"
+                class="color-picker"
+                value="#f39c12"
+              />
+              <input
+                type="text"
+                class="hex-input"
+                data-color="4"
+                value="#f39c12"
+                maxlength="7"
+              />
+            </div>
+            <div class="color-input-wrapper">
+              <input
+                type="color"
+                id="color5"
+                class="color-picker"
+                value="#e74c3c"
+              />
+              <input
+                type="text"
+                class="hex-input"
+                data-color="5"
+                value="#e74c3c"
+                maxlength="7"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Animation Controls -->
+        <div class="section">
+          <h3>Animation Settings</h3>
+          <div class="controls-grid">
+            <div class="control-group">
+              <label for="wave-speed">Speed</label>
+              <select id="wave-speed" class="control-select">
+                <option value="slow">Slow (20s)</option>
+                <option value="medium" selected>Medium (12s)</option>
+                <option value="fast">Fast (6s)</option>
+              </select>
+            </div>
+            <div class="control-group">
+              <label for="wave-style">Style</label>
+              <select id="wave-style" class="control-select">
+                <option value="horizontal" selected>Horizontal</option>
+                <option value="diagonal">Diagonal</option>
+                <option value="radial">Radial</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Premium Section -->
+        <div class="section premium-section">
+          <h3>Premium Features <span class="premium-badge">PRO</span></h3>
+          <div class="premium-features">
+            <div class="premium-feature locked">
+              <span class="lock-icon">🔒</span>
+              <span>Save Custom Themes</span>
+            </div>
+            <div class="premium-feature locked">
+              <span class="lock-icon">🔒</span>
+              <span>Advanced Patterns</span>
+            </div>
+            <div class="premium-feature locked">
+              <span class="lock-icon">🔒</span>
+              <span>Color Sync</span>
+            </div>
+          </div>
+          <button class="upgrade-btn">Upgrade to Pro</button>
+        </div>
+      </div>
+
+      <!-- Live Preview -->
+      <div class="preview-section" id="preview-section">
+        <div class="preview-container">
+          <div class="preview-waves" id="preview-waves"></div>
+          <span class="preview-label">Live Preview</span>
+        </div>
+      </div>
+    </div>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

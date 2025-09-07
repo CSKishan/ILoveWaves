@@ -1,0 +1,218 @@
+/* ILoveWaves Animation Styles */
+
+/* Override styles for complex websites */
+#ilove-waves-background {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  z-index: -999999 !important;
+  pointer-events: none !important;
+  opacity: 1 !important;
+  display: block !important;
+  visibility: visible !important;
+  transform: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  filter: none !important;
+}
+
+/* Horizontal Wave Animation */
+@keyframes ilove-waves-horizontal {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 100% 50%;
+  }
+}
+
+.ilove-waves-horizontal {
+  animation-name: ilove-waves-horizontal;
+}
+
+/* Diagonal Wave Animation */
+@keyframes ilove-waves-diagonal {
+  0% {
+    background-position: 0% 0%;
+    transform: rotate(0deg);
+  }
+  100% {
+    background-position: 100% 100%;
+    transform: rotate(1deg);
+  }
+}
+
+.ilove-waves-diagonal {
+  animation-name: ilove-waves-diagonal;
+  transform-origin: center center;
+}
+
+/* Radial Wave Animation */
+@keyframes ilove-waves-radial {
+  0% {
+    background-position: 50% 50%;
+    background-size: 300% 300%;
+  }
+  100% {
+    background-position: 25% 75%;
+    background-size: 500% 500%;
+  }
+}
+
+.ilove-waves-radial {
+  animation-name: ilove-waves-radial;
+}
+
+/* Wave Pulse Animation (Alternative) */
+@keyframes ilove-waves-pulse {
+  0%,
+  100% {
+    background-position: 0% 50%;
+    opacity: 0.8;
+  }
+  33% {
+    background-position: 100% 30%;
+    opacity: 1;
+  }
+  66% {
+    background-position: 200% 70%;
+    opacity: 0.9;
+  }
+}
+
+.ilove-waves-pulse {
+  animation-name: ilove-waves-pulse;
+}
+
+/* Smooth Wave Animation (Alternative) */
+@keyframes ilove-waves-smooth {
+  0% {
+    background-position: 0% 0%;
+  }
+  50% {
+    background-position: 100% 100%;
+  }
+  100% {
+    background-position: 0% 0%;
+  }
+}
+
+.ilove-waves-smooth {
+  animation-name: ilove-waves-smooth;
+}
+
+/* Performance Optimizations */
+.ilove-waves-horizontal,
+.ilove-waves-diagonal,
+.ilove-waves-radial,
+.ilove-waves-pulse,
+.ilove-waves-smooth {
+  will-change: background-position, transform;
+  backface-visibility: hidden;
+  perspective: 1000px;
+  transform: translateZ(0);
+}
+
+/* Responsive breakpoints for mobile */
+@media (max-width: 768px) {
+  .ilove-waves-horizontal,
+  .ilove-waves-diagonal,
+  .ilove-waves-radial {
+    animation-duration: 1.5s !important;
+  }
+}
+
+/* Reduced motion for accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .ilove-waves-horizontal,
+  .ilove-waves-diagonal,
+  .ilove-waves-radial,
+  .ilove-waves-pulse,
+  .ilove-waves-smooth {
+    animation: none !important;
+    background-position: 50% 50% !important;
+  }
+}
+
+/* High contrast mode support */
+@media (prefers-contrast: high) {
+  #ilove-waves-background {
+    opacity: 0.3 !important;
+  }
+}
+
+/* Dark mode adjustments */
+@media (prefers-color-scheme: dark) {
+  #ilove-waves-background {
+    opacity: 0.7 !important;
+    mix-blend-mode: overlay;
+  }
+}
+
+/* Print styles - hide waves */
+@media print {
+  #ilove-waves-background {
+    display: none !important;
+  }
+}
+
+/* Fallback for older browsers */
+@supports not (background-position: 0% 50%) {
+  .ilove-waves-horizontal,
+  .ilove-waves-diagonal,
+  .ilove-waves-radial {
+    animation: none;
+    background: linear-gradient(
+      45deg,
+      #ff6b6b,
+      #4ecdc4,
+      #45b7d1,
+      #f39c12,
+      #e74c3c
+    );
+  }
+}
+
+/* Animation for popup preview */
+@keyframes preview-wave {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes wave-diagonal {
+  0% {
+    background-position: 0% 0%;
+  }
+  100% {
+    background-position: 100% 100%;
+  }
+}
+
+@keyframes wave-radial {
+  0% {
+    background-position: 50% 50%;
+    background-size: 300% 300%;
+  }
+  100% {
+    background-position: 25% 75%;
+    background-size: 500% 500%;
+  }
+}
+
+@keyframes wave-horizontal {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 100% 50%;
+  }
+}
