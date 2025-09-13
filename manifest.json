@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ILoveWaves",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "Transform website backgrounds into beautiful animated color waves",
   "icons": {
     "16": "icons/icon16.png",

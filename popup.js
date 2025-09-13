@@ -1,4 +1,21 @@
 // ILoveWaves Popup JavaScript
+
+// Check if Chrome APIs are available
+if (typeof chrome === "undefined" || !chrome.tabs || !chrome.storage) {
+  console.error("ILoveWaves Popup: Chrome APIs not available");
+  document.addEventListener("DOMContentLoaded", () => {
+    document.body.innerHTML = `
+      <div style="padding: 20px; text-align: center; color: white; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 200px;">
+        <h2>🌊 ILoveWaves</h2>
+        <p>Chrome Extension APIs not available.</p>
+        <p style="font-size: 12px; opacity: 0.8;">Please make sure this is running as a Chrome extension.</p>
+      </div>
+    `;
+  });
+} else {
+  console.log("ILoveWaves Popup: Chrome APIs available");
+}
+
 class ILoveWavesPopup {
   constructor() {
     this.currentDomain = "";
@@ -21,40 +38,74 @@ class ILoveWavesPopup {
   }
 
   async init() {
-    await this.getCurrentDomain();
-    await this.loadSettings();
-    this.setupEventListeners();
-    this.updateUI();
-    this.updatePreview();
+    try {
+      console.log("ILoveWaves Popup: Starting initialization...");
+      await this.getCurrentDomain();
+      console.log("ILoveWaves Popup: Domain loaded:", this.currentDomain);
+      await this.loadSettings();
+      console.log("ILoveWaves Popup: Settings loaded:", this.settings);
+      this.setupEventListeners();
+      console.log("ILoveWaves Popup: Event listeners setup");
+      this.updateUI();
+      console.log("ILoveWaves Popup: UI updated");
+      this.updatePreview();
+      console.log("ILoveWaves Popup: Preview updated");
+      console.log("ILoveWaves Popup: Initialization complete");
+    } catch (error) {
+      console.error("ILoveWaves Popup: Initialization failed:", error);
+      // Show fallback UI
+      this.showFallbackUI();
+    }
   }
 
   async getCurrentDomain() {
     try {
+      console.log("ILoveWaves Popup: Getting current domain...");
       const [tab] = await chrome.tabs.query({
         active: true,
         currentWindow: true,
       });
+      console.log("ILoveWaves Popup: Current tab:", tab);
       if (tab?.url) {
         const url = new URL(tab.url);
         this.currentDomain = url.hostname;
-        document.getElementById("current-domain").textContent =
-          this.currentDomain;
+        const domainElement = document.getElementById("current-domain");
+        if (domainElement) {
+          domainElement.textContent = this.currentDomain;
+        }
+        console.log("ILoveWaves Popup: Domain set to:", this.currentDomain);
+      } else {
+        throw new Error("No active tab found or tab has no URL");
       }
     } catch (error) {
-      console.error("Error getting current domain:", error);
+      console.error("ILoveWaves Popup: Error getting current domain:", error);
       this.currentDomain = "unknown";
-      document.getElementById("current-domain").textContent = "Unknown site";
+      const domainElement = document.getElementById("current-domain");
+      if (domainElement) {
+        domainElement.textContent = "Unknown site";
+      }
     }
   }
 
   async loadSettings() {
     try {
+      console.log(
+        "ILoveWaves Popup: Loading settings for domain:",
+        this.currentDomain
+      );
       const result = await chrome.storage.local.get([this.currentDomain]);
+      console.log("ILoveWaves Popup: Storage result:", result);
       if (result[this.currentDomain]) {
         this.settings = { ...this.settings, ...result[this.currentDomain] };
+        console.log("ILoveWaves Popup: Settings loaded:", this.settings);
+      } else {
+        console.log(
+          "ILoveWaves Popup: No stored settings found, using defaults"
+        );
       }
     } catch (error) {
-      console.error("Error loading settings:", error);
+      console.error("ILoveWaves Popup: Error loading settings:", error);
+      // Use default settings if loading fails
     }
   }
 
@@ -300,6 +351,27 @@ class ILoveWavesPopup {
     console.error("ILoveWaves Error:", message);
   }
 
+  showFallbackUI() {
+    // Show basic UI even if initialization fails
+    const domainElement = document.getElementById("current-domain");
+    if (domainElement) {
+      domainElement.textContent = "Extension Error";
+    }
+
+    const statusText = document.getElementById("status-text");
+    if (statusText) {
+      statusText.textContent = "Error";
+    }
+
+    // Hide complex UI elements if there's an error
+    const settingsPanel = document.getElementById("settings-panel");
+    if (settingsPanel) {
+      settingsPanel.style.display = "none";
+    }
+
+    console.log("ILoveWaves Popup: Fallback UI displayed");
+  }
+
   isValidHex(hex) {
     const hexRegex = /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/;
     return hexRegex.test(hex);
@@ -308,16 +380,39 @@ class ILoveWavesPopup {
 
 // Initialize popup when DOM is loaded
 document.addEventListener("DOMContentLoaded", () => {
-  new ILoveWavesPopup();
+  console.log("ILoveWaves Popup: DOM Content Loaded");
+  try {
+    new ILoveWavesPopup();
+  } catch (error) {
+    console.error("ILoveWaves Popup: Failed to initialize:", error);
+    // Show basic error message in popup
+    document.body.innerHTML = `
+      <div style="padding: 20px; text-align: center; color: white; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 200px;">
+        <h2>🌊 ILoveWaves</h2>
+        <p>Extension initialization failed.</p>
+        <p style="font-size: 12px; opacity: 0.8;">Please try refreshing or reloading the extension.</p>
+      </div>
+    `;
+  }
 });
 
 // Add smooth animations to elements
 document.addEventListener("DOMContentLoaded", () => {
-  const animatedElements = document.querySelectorAll(
-    ".section, .theme-btn, .color-input-wrapper"
-  );
-  animatedElements.forEach((el, index) => {
-    el.style.animationDelay = `${index * 0.05}s`;
-    el.classList.add("fade-in");
-  });
+  console.log("ILoveWaves Popup: Adding animations");
+  try {
+    const animatedElements = document.querySelectorAll(
+      ".section, .theme-btn, .color-input-wrapper"
+    );
+    animatedElements.forEach((el, index) => {
+      el.style.animationDelay = `${index * 0.05}s`;
+      el.classList.add("fade-in");
+    });
+    console.log(
+      "ILoveWaves Popup: Animations added to",
+      animatedElements.length,
+      "elements"
+    );
+  } catch (error) {
+    console.error("ILoveWaves Popup: Error adding animations:", error);
+  }
 });

@@ -435,6 +435,35 @@ input:checked + .slider:before {
   }
 }
 
+@keyframes wave-horizontal {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes wave-diagonal {
+  0% {
+    background-position: 0% 0%;
+  }
+  100% {
+    background-position: 100% 100%;
+  }
+}
+
+@keyframes wave-radial {
+  0% {
+    background-position: 50% 50%;
+    background-size: 300% 300%;
+  }
+  100% {
+    background-position: 25% 75%;
+    background-size: 500% 500%;
+  }
+}
+
 .preview-label {
   position: absolute;
   bottom: 4px;

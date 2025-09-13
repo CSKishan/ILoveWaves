@@ -11,10 +11,89 @@ class ILoveWavesContent {
     this.domain = window.location.hostname;
     this.isYouTube = this.domain.includes("youtube.com");
     this.styleObserver = null;
+    this.youtubeObservers = null;
+    this.deletionObserver = null;
     this.retryCount = 0;
     this.maxRetries = 3;
 
+    // Debouncing utilities
+    this.debounceTimers = new Map();
+    this.throttleTimers = new Map();
+
     this.init();
+  }
+
+  // Debouncing utilities to reduce unnecessary DOM operations
+  debounce(key, func, delay = 250) {
+    // Clear existing timer for this key
+    if (this.debounceTimers.has(key)) {
+      clearTimeout(this.debounceTimers.get(key));
+    }
+
+    // Set new timer
+    const timer = setTimeout(() => {
+      this.debounceTimers.delete(key);
+      func();
+    }, delay);
+
+    this.debounceTimers.set(key, timer);
+  }
+
+  throttle(key, func, delay = 100) {
+    // If already throttled, ignore this call
+    if (this.throttleTimers.has(key)) {
+      return false;
+    }
+
+    // Execute function and set throttle timer
+    func();
+    const timer = setTimeout(() => {
+      this.throttleTimers.delete(key);
+    }, delay);
+
+    this.throttleTimers.set(key, timer);
+    return true;
+  }
+
+  // Clear all timers when disabling
+  clearAllTimers() {
+    this.debounceTimers.forEach(timer => clearTimeout(timer));
+    this.throttleTimers.forEach(timer => clearTimeout(timer));
+    this.debounceTimers.clear();
+    this.throttleTimers.clear();
+  }
+
+  // Performance optimization: adjust debouncing delays based on system performance
+  getOptimizedDelay(baseDelay, operation = 'default') {
+    // Check if performance API is available
+    if (typeof performance !== 'undefined' && performance.memory) {
+      const memoryUsage = performance.memory.usedJSHeapSize / performance.memory.totalJSHeapSize;
+      
+      // Increase delays on systems with high memory usage
+      if (memoryUsage > 0.8) {
+        return Math.floor(baseDelay * 1.5);
+      } else if (memoryUsage > 0.6) {
+        return Math.floor(baseDelay * 1.2);
+      }
+    }
+
+    // Check for rapid consecutive calls and adapt
+    const operationKey = `perf-${operation}`;
+    const now = Date.now();
+    const lastCall = this.lastCallTimes?.get(operationKey) || 0;
+    
+    if (!this.lastCallTimes) {
+      this.lastCallTimes = new Map();
+    }
+    
+    this.lastCallTimes.set(operationKey, now);
+    
+    // If calls are very frequent, increase delay
+    if (now - lastCall < baseDelay / 2) {
+      return Math.floor(baseDelay * 1.3);
+    }
+    
+    return baseDelay;
   }
 
   async init() {
@@ -44,14 +123,17 @@ class ILoveWavesContent {
       return true; // Keep the message channel open for async responses
     });
 
-    // Listen for tab visibility changes to pause/resume animations
+    // Listen for tab visibility changes to pause/resume animations with debouncing
     document.addEventListener("visibilitychange", () => {
       if (this.waveElement) {
-        if (document.hidden) {
-          this.pauseAnimations();
-        } else {
-          this.resumeAnimations();
-        }
+        // Debounce visibility changes to handle rapid tab switching
+        this.debounce('visibility-change', () => {
+          if (document.hidden) {
+            this.pauseAnimations();
+          } else {
+            this.resumeAnimations();
+          }
+        }, 100);
       }
     });
 
@@ -113,10 +195,22 @@ class ILoveWavesContent {
     this.restoreOriginalStyles();
     this.isActive = false;
 
-    // Disconnect YouTube observer if it exists
-    if (this.youtubeObserver) {
-      this.youtubeObserver.disconnect();
-      this.youtubeObserver = null;
+    // Clear all debounce and throttle timers
+    this.clearAllTimers();
+
+    // Disconnect all YouTube observers if they exist
+    if (this.youtubeObservers) {
+      Object.values(this.youtubeObservers).forEach((observer) => {
+        if (observer) {
+          observer.disconnect();
+        }
+      });
+      this.youtubeObservers = null;
+    }
+
+    if (this.deletionObserver) {
+      this.deletionObserver.disconnect();
+      this.deletionObserver = null;
     }
 
     console.log("ILoveWaves: Waves disabled for", this.domain);
@@ -393,63 +487,125 @@ class ILoveWavesContent {
   }
 
   deleteYouTubeElement() {
-    // Delete the specified YouTube element using XPath
-    const xpath =
-      "/html/body/ytd-app/div[1]/ytd-page-manager/ytd-watch-flexy/div[5]/div/div/div[1]/div[1]/div/div/div";
+    // Delete problematic YouTube elements using efficient CSS selectors
+    // These elements often interfere with custom backgrounds
+    const targetSelectors = [
+      // Primary target: deep nested div in watch flexy
+      "ytd-watch-flexy div:nth-child(5) > div > div > div:first-child > div:first-child > div > div > div",
+      // Backup selectors for different YouTube layouts
+      "ytd-watch-flexy #cinematics",
+      "ytd-watch-flexy .ytp-gradient-top",
+      "ytd-watch-flexy .ytp-gradient-bottom",
+      // Additional problematic background elements
+      "#movie_player .ytp-gradient-top",
+      "#movie_player .ytp-gradient-bottom",
+      "ytd-watch-flexy .html5-video-container + div",
+    ];
 
-    const result = document.evaluate(
-      xpath,
-      document,
-      null,
-      XPathResult.FIRST_ORDERED_NODE_TYPE,
-      null
-    );
+    let deletedCount = 0;
 
-    const element = result.singleNodeValue;
-    if (element) {
-      element.remove();
-      console.log("ILoveWaves: Deleted YouTube element using XPath");
+    for (const selector of targetSelectors) {
+      try {
+        const elements = document.querySelectorAll(selector);
+        elements.forEach((element) => {
+          // Additional check to ensure we're not deleting essential video elements
+          if (!this.isEssentialVideoElement(element)) {
+            element.remove();
+            deletedCount++;
+            console.log(
+              `ILoveWaves: Deleted YouTube element using selector: ${selector}`
+            );
+          }
+        });
+      } catch (error) {
+        console.warn(`ILoveWaves: Error with selector ${selector}:`, error);
+      }
+    }
+
+    if (deletedCount === 0) {
+      console.log(
+        "ILoveWaves: No YouTube interference elements found for deletion"
+      );
     } else {
-      console.log("ILoveWaves: YouTube element not found for deletion");
+      console.log(
+        `ILoveWaves: Deleted ${deletedCount} YouTube interference elements`
+      );
     }
   }
 
+  isEssentialVideoElement(element) {
+    // Check if element is essential for video playback
+    const essentialClasses = [
+      "html5-video-container",
+      "video-stream",
+      "ytp-chrome-bottom",
+      "ytp-chrome-top",
+      "ytp-title",
+      "ytp-play-button",
+      "ytp-controls",
+    ];
+
+    const essentialTags = ["video", "audio"];
+
+    // Check if element or its children contain essential video functionality
+    if (essentialTags.includes(element.tagName.toLowerCase())) {
+      return true;
+    }
+
+    if (essentialClasses.some((cls) => element.classList.contains(cls))) {
+      return true;
+    }
+
+    if (element.querySelector("video, audio")) {
+      return true;
+    }
+
+    // Check if element has video-related attributes
+    if (
+      element.hasAttribute("data-layer") ||
+      element.hasAttribute("aria-label") ||
+      element.getAttribute("role") === "button"
+    ) {
+      return true;
+    }
+
+    return false;
+  }
+
   waitAndDeleteYouTubeElement() {
-    // Wait for the element to load before attempting deletion
-    let attempts = 0;
-    const maxAttempts = 50; // 5 seconds with 100ms intervals
-
-    const checkAndDelete = () => {
-      const xpath =
-        "/html/body/ytd-app/div[1]/ytd-page-manager/ytd-watch-flexy/div[5]/div/div/div[1]/div[1]/div/div/div";
-
-      const result = document.evaluate(
-        xpath,
-        document,
-        null,
-        XPathResult.FIRST_ORDERED_NODE_TYPE,
-        null
-      );
-
-      const element = result.singleNodeValue;
-      if (element) {
-        element.remove();
-        console.log("ILoveWaves: Deleted YouTube element using XPath");
-        return;
+    // Use debouncing instead of repeated setTimeout for efficiency
+    this.debounce('wait-and-delete', () => {
+      const hasInterferenceElements = this.checkForInterferenceElements();
+      if (hasInterferenceElements) {
+        this.deleteYouTubeElement();
+      } else {
+        // If elements not found, try again with exponential backoff
+        this.debounce('retry-delete', () => {
+          const hasInterferenceElementsRetry = this.checkForInterferenceElements();
+          if (hasInterferenceElementsRetry) {
+            this.deleteYouTubeElement();
+          }
+        }, 500);
       }
+    }, 200);
+  }
 
-      attempts++;
-      if (attempts < maxAttempts && this.isActive) {
-        setTimeout(checkAndDelete, 100);
-      } else if (attempts >= maxAttempts) {
-        console.log(
-          "ILoveWaves: YouTube element for deletion not found after 5 seconds"
-        );
+  checkForInterferenceElements() {
+    // Quick check for common interference elements using efficient selectors
+    const quickCheckSelectors = [
+      "ytd-watch-flexy div:nth-child(5)",
+      "ytd-watch-flexy #cinematics",
+      "#movie_player .ytp-gradient-top",
+      "#movie_player .ytp-gradient-bottom",
+    ];
+
+    return quickCheckSelectors.some((selector) => {
+      try {
+        return document.querySelector(selector) !== null;
+      } catch (error) {
+        return false;
       }
-    };
-
-    // Start checking after a short delay
-    setTimeout(checkAndDelete, 100);
+    });
   }
 
   applyWaveStyles() {
@@ -549,70 +705,327 @@ class ILoveWavesContent {
   }
 
   setupYouTubeObserver() {
-    // Watch for YouTube navigation changes and ytd-app element creation
-    const observer = new MutationObserver((mutations) => {
+    // Setup multiple specific observers for YouTube navigation events
+    this.setupNavigationListeners();
+    this.setupSpecificElementObservers();
+    this.setupYouTubeElementDeletion();
+  }
+
+  setupNavigationListeners() {
+    // Listen for YouTube's custom navigation events with debouncing
+    window.addEventListener("yt-navigate-start", () => {
+      console.log("ILoveWaves: YouTube navigation started");
       if (this.isActive) {
-        const ytdApp = document.querySelector("ytd-app");
-        if (ytdApp && !ytdApp.style.background.includes("transparent")) {
-          ytdApp.style.setProperty("background", "transparent", "important");
-          ytdApp.style.setProperty(
-            "background-color",
-            "transparent",
-            "important"
-          );
-          console.log(
-            "ILoveWaves: Re-applied transparent background to ytd-app after navigation"
-          );
-        }
-
-        const frostedGlass = document.querySelector(
-          "#frosted-glass.with-chipbar.ytd-app"
-        );
-        if (
-          frostedGlass &&
-          !frostedGlass.style.background.includes("transparent")
-        ) {
-          frostedGlass.style.setProperty(
-            "background",
-            "transparent",
-            "important"
-          );
-          frostedGlass.style.setProperty(
-            "background-color",
-            "transparent",
-            "important"
-          );
-          console.log(
-            "ILoveWaves: Re-applied transparent background to frosted-glass after navigation"
-          );
-        }
-
-        const masthead = document.querySelector("#background.ytd-masthead");
-        if (masthead && !masthead.style.background.includes("transparent")) {
-          masthead.style.setProperty("background", "transparent", "important");
-          masthead.style.setProperty(
-            "background-color",
-            "transparent",
-            "important"
-          );
-          console.log(
-            "ILoveWaves: Re-applied transparent background to masthead after navigation"
-          );
-        }
-
-        // Also delete the specified YouTube element after navigation
-        this.deleteYouTubeElement();
+        // Debounce style reapplication to avoid multiple rapid calls
+        this.debounce('nav-start-styles', () => this.reapplyYouTubeStyles(), 150);
       }
     });
 
-    // Start observing
-    observer.observe(document.body, {
-      childList: true,
-      subtree: true,
+    window.addEventListener("yt-navigate-finish", () => {
+      console.log("ILoveWaves: YouTube navigation finished");
+      if (this.isActive) {
+        // Debounce to handle rapid navigation events
+        this.debounce('nav-finish', () => {
+          this.reapplyYouTubeStyles();
+          this.deleteYouTubeElement();
+        }, 200);
+      }
     });
 
-    // Store the observer so we can disconnect it later if needed
-    this.youtubeObserver = observer;
+    // Listen for popstate events (browser back/forward)
+    window.addEventListener("popstate", () => {
+      console.log("ILoveWaves: Popstate event detected");
+      if (this.isActive) {
+        // Debounce popstate to handle rapid back/forward clicks
+        this.debounce('popstate', () => {
+          this.reapplyYouTubeStyles();
+          this.deleteYouTubeElement();
+        }, 250);
+      }
+    });
+
+    // Listen for YouTube page data updates
+    window.addEventListener("yt-page-data-updated", () => {
+      console.log("ILoveWaves: YouTube page data updated");
+      if (this.isActive) {
+        // Debounce page data updates
+        this.debounce('page-data-update', () => {
+          this.reapplyYouTubeStyles();
+          this.deleteYouTubeElement();
+        }, 200);
+      }
+    });
+  }
+
+  setupSpecificElementObservers() {
+    // Observer specifically for ytd-app element with throttling
+    const ytdAppObserver = new MutationObserver((mutations) => {
+      if (!this.isActive) return;
+
+      // Throttle mutations to avoid excessive DOM operations
+      this.throttle('ytd-app-mutations', () => {
+        mutations.forEach((mutation) => {
+          if (
+            mutation.type === "attributes" &&
+            (mutation.attributeName === "style" ||
+              mutation.attributeName === "class")
+          ) {
+            const ytdApp = mutation.target;
+            if (ytdApp && !ytdApp.style.background.includes("transparent")) {
+              ytdApp.style.setProperty("background", "transparent", "important");
+              ytdApp.style.setProperty(
+                "background-color",
+                "transparent",
+                "important"
+              );
+              console.log(
+                "ILoveWaves: Re-applied transparent background to ytd-app"
+              );
+            }
+          }
+        });
+      }, 50);
+    });
+
+    // Observer for frosted glass element with throttling
+    const frostedGlassObserver = new MutationObserver((mutations) => {
+      if (!this.isActive) return;
+
+      this.throttle('frosted-glass-mutations', () => {
+        mutations.forEach((mutation) => {
+          if (
+            mutation.type === "attributes" &&
+            (mutation.attributeName === "style" ||
+              mutation.attributeName === "class")
+          ) {
+            const frostedGlass = mutation.target;
+            if (
+              frostedGlass &&
+              !frostedGlass.style.background.includes("transparent")
+            ) {
+              frostedGlass.style.setProperty(
+                "background",
+                "transparent",
+                "important"
+              );
+              frostedGlass.style.setProperty(
+                "background-color",
+                "transparent",
+                "important"
+              );
+              console.log(
+                "ILoveWaves: Re-applied transparent background to frosted-glass"
+              );
+            }
+          }
+        });
+      }, 50);
+    });
+
+    // Observer for masthead element with throttling
+    const mastheadObserver = new MutationObserver((mutations) => {
+      if (!this.isActive) return;
+
+      this.throttle('masthead-mutations', () => {
+        mutations.forEach((mutation) => {
+          if (
+            mutation.type === "attributes" &&
+            (mutation.attributeName === "style" ||
+              mutation.attributeName === "class")
+          ) {
+            const masthead = mutation.target;
+            if (masthead && !masthead.style.background.includes("transparent")) {
+              masthead.style.setProperty(
+                "background",
+                "transparent",
+                "important"
+              );
+              masthead.style.setProperty(
+                "background-color",
+                "transparent",
+                "important"
+              );
+              console.log(
+                "ILoveWaves: Re-applied transparent background to masthead"
+              );
+            }
+          }
+        });
+      }, 50);
+    });
+
+    // Wait for elements to exist and then attach observers
+    this.waitForElementAndObserve("ytd-app", ytdAppObserver);
+    this.waitForElementAndObserve(
+      "#frosted-glass.with-chipbar.ytd-app",
+      frostedGlassObserver
+    );
+    this.waitForElementAndObserve("#background.ytd-masthead", mastheadObserver);
+
+    // Store observers for cleanup
+    this.youtubeObservers = {
+      ytdApp: ytdAppObserver,
+      frostedGlass: frostedGlassObserver,
+      masthead: mastheadObserver,
+    };
+  }
+
+  setupYouTubeElementDeletion() {
+    // Specific observer for YouTube interference elements with debouncing
+    const deletionTargetObserver = new MutationObserver((mutations) => {
+      if (!this.isActive) return;
+
+      // Debounce element deletion to avoid rapid successive deletions
+      this.debounce('element-deletion', () => {
+        mutations.forEach((mutation) => {
+          if (mutation.type === "childList" && mutation.addedNodes.length > 0) {
+            // Check if interference elements were added using efficient selectors
+            const hasNewInterference = this.checkForNewInterferenceElements(
+              mutation.addedNodes
+            );
+
+            if (hasNewInterference) {
+              this.deleteYouTubeElement();
+            }
+          }
+        });
+      }, 150);
+    });
+
+    // Observe the watch page container for new interference elements
+    const watchPageContainer = document.querySelector("ytd-watch-flexy");
+    if (watchPageContainer) {
+      deletionTargetObserver.observe(watchPageContainer, {
+        childList: true,
+        subtree: true,
+      });
+    } else {
+      // If container doesn't exist yet, wait for it
+      this.waitForElementAndObserve("ytd-watch-flexy", deletionTargetObserver, {
+        childList: true,
+        subtree: true,
+      });
+    }
+
+    this.deletionObserver = deletionTargetObserver;
+  }
+
+  checkForNewInterferenceElements(addedNodes) {
+    // Check if any of the newly added nodes are interference elements
+    const interferenceSelectors = [
+      "div:nth-child(5)",
+      '[id="cinematics"]',
+      ".ytp-gradient-top",
+      ".ytp-gradient-bottom",
+    ];
+
+    for (const node of addedNodes) {
+      if (node.nodeType === Node.ELEMENT_NODE) {
+        // Check if the node itself matches
+        if (
+          interferenceSelectors.some((selector) => {
+            try {
+              return node.matches && node.matches(selector);
+            } catch (e) {
+              return false;
+            }
+          })
+        ) {
+          return true;
+        }
+
+        // Check if the node contains interference elements
+        if (
+          interferenceSelectors.some((selector) => {
+            try {
+              return node.querySelector && node.querySelector(selector);
+            } catch (e) {
+              return false;
+            }
+          })
+        ) {
+          return true;
+        }
+      }
+    }
+
+    return false;
+  }
+
+  waitForElementAndObserve(
+    selector,
+    observer,
+    options = { attributes: true, attributeFilter: ["style", "class"] }
+  ) {
+    const element = document.querySelector(selector);
+    if (element) {
+      observer.observe(element, options);
+      console.log(`ILoveWaves: Started observing ${selector}`);
+    } else {
+      // Wait for element to appear
+      const waitObserver = new MutationObserver((mutations) => {
+        const element = document.querySelector(selector);
+        if (element) {
+          observer.observe(element, options);
+          console.log(
+            `ILoveWaves: Started observing ${selector} after waiting`
+          );
+          waitObserver.disconnect();
+        }
+      });
+
+      waitObserver.observe(document.body, {
+        childList: true,
+        subtree: true,
+      });
+
+      // Clean up wait observer after 10 seconds
+      setTimeout(() => {
+        waitObserver.disconnect();
+      }, 10000);
+    }
+  }
+
+  reapplyYouTubeStyles() {
+    const ytdApp = document.querySelector("ytd-app");
+    if (ytdApp && !ytdApp.style.background.includes("transparent")) {
+      ytdApp.style.setProperty("background", "transparent", "important");
+      ytdApp.style.setProperty("background-color", "transparent", "important");
+      console.log(
+        "ILoveWaves: Re-applied transparent background to ytd-app after navigation"
+      );
+    }
+
+    const frostedGlass = document.querySelector(
+      "#frosted-glass.with-chipbar.ytd-app"
+    );
+    if (
+      frostedGlass &&
+      !frostedGlass.style.background.includes("transparent")
+    ) {
+      frostedGlass.style.setProperty("background", "transparent", "important");
+      frostedGlass.style.setProperty(
+        "background-color",
+        "transparent",
+        "important"
+      );
+      console.log(
+        "ILoveWaves: Re-applied transparent background to frosted-glass after navigation"
+      );
+    }
+
+    const masthead = document.querySelector("#background.ytd-masthead");
+    if (masthead && !masthead.style.background.includes("transparent")) {
+      masthead.style.setProperty("background", "transparent", "important");
+      masthead.style.setProperty(
+        "background-color",
+        "transparent",
+        "important"
+      );
+      console.log(
+        "ILoveWaves: Re-applied transparent background to masthead after navigation"
+      );
+    }
   }
 }
 
